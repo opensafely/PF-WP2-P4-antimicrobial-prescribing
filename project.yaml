@@ -526,6 +526,17 @@ actions:
     outputs:
       highly_sensitive:
         dataset: output/dataset_patients_combined.csv.gz
+  process_Charleson_comorbidity_index:
+    run: r:v2 analysis/results_codes/Charleson_morbidity_index/Charlson_Comorbidity_Index.R
+    needs: [combine_monthly_patient_gz]
+    outputs:
+      moderately_sensitive:
+        cci_comparison: output/cci_comparison.csv
+        cci_by_condition: output/cci_by_condition.csv
+        cci_distribution: output/cci_distribution.csv
+        cci_comparison_plot: output/cci_comparison.png
+        cci_boxplot: output/CCI_by_condition_setting.png
+        cci_distribution_plot: output/CCI_distribution_stacked.png 
   generate_age_final:
     run: r:v2 analysis/results_codes/age_final.R
     needs: [combine_monthly_patient_gz]
