@@ -529,7 +529,7 @@ actions:
   process_charleson_comorbidity_index:
     run: r:v2 analysis/results_codes/charleson_comorbidity_index/charlson_comorbidity_index.R
     needs: 
-      - combine_monthly_patient_gz
+      #- combine_monthly_patient_gz
       - generate_patient_dataset_2022_02_01
     outputs:
       moderately_sensitive:
