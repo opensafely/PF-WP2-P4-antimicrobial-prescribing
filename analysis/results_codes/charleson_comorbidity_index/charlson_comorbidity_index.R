@@ -1,8 +1,24 @@
+#OpenSAFELY output directory
+output_dir <- "output/charlson_comorbity_index"
+
+if (!dir.exists(output_dir)) {
+  dir.create(output_dir, recursive = TRUE)
+}
+
 library(readr)
-library(readr)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(lubridate)
+library(scales)
+
 #df<- read_csv("output","dataset_patients_2022-02-01 (4).csv")
 #df<- read_csv(here("output", "dataset_patients_combined.csv.gz"))
-df<- read_csv("dataset_patients_2022-02-01.csv")
+#df<- read_csv("dataset_patients_2022-02-01.csv")
+df <- read_csv(
+  "output/dataset_patients_2022-02-01.csv.gz",
+  show_col_types = FALSE
+)
 
 #names(df)
 #str(df)
@@ -45,8 +61,7 @@ df <- df %>%
 
 df$charlsonGrp <- as.factor(df$charlsonGrp)
 table(df$charlsonGrp)
-df$charlsonGrp <- factor(df$charlsonGrp, 
-  labels = c("zero", "low", "medium", "high", "very high"))
+#df$charlsonGrp <- factor(df$charlsonGrp,labels = c("zero", "low", "medium", "high", "very high"))
 
 table(df$charlsonGrp, useNA = "ifany")
 summary(df$charlsonGrp)
@@ -117,7 +132,7 @@ cci_comparison <- df_long %>%
   )
 cci_comparison
 #Save_summary_table
-write.csv(cci_comparison,"cci_comparison.csv",row.names = FALSE)
+write.csv(cci_comparison,file.path(output_dir, "cci_comparison.csv"),row.names = FALSE)
 library(ggplot2)
 library(dplyr)
 p_cci <- ggplot( cci_comparison,aes(x = year, y = mean_cci,colour = setting,group = setting)) +
@@ -139,7 +154,7 @@ p_cci <- ggplot( cci_comparison,aes(x = year, y = mean_cci,colour = setting,grou
   )
 #Displayplot
 print(p_cci)  
-ggsave(filename = "cci_comparison.png", plot = p_cci,width = 10,height = 6,dpi = 300)
+ggsave( filename = file.path(output_dir,"cci_comparison.png"), plot = p_cci,width = 10,height = 6,dpi = 300)
 #
 cci_by_condition <- df_long %>%
   group_by(year,condition, setting) %>%
@@ -153,9 +168,9 @@ cci_by_condition <- df_long %>%
   )
 #
 cci_by_condition
-write.csv(cci_by_condition,"cci_by_condition.csv",row.names = FALSE)
+write.csv(cci_by_condition,file.path(output_dir,"cci_by_condition.csv"),row.names = FALSE)
 
-cci_by_condition_plot<-ggplot(
+p_cci_condition_plot<-ggplot(
   df_long,
   aes(x = setting, y = charlson_score, fill = setting)
 ) +
@@ -180,7 +195,7 @@ cci_by_condition_plot<-ggplot(
     plot.title = element_text(face = "bold")
   )
 #
-ggsave("cci_by_condition.png",plot = p_cci_condition_plot,width = 14,height = 9,dpi = 300)
+ggsave( filename = file.path(output_dir,"cci_by_condition.png"),plot = p_cci_condition_plot,width = 14,height = 9,dpi = 300)
 p_cci_box <-ggplot(df_long,aes(x = setting, y = charlson_score, fill = setting)) +
 geom_boxplot(width = 0.6,
     alpha = 0.75,
@@ -199,7 +214,7 @@ geom_boxplot(width = 0.6,
     plot.title = element_text(face = "bold")
   )
 #
-ggsave("CCI_by_condition_setting.png",plot = p_cci_box,width = 15, height = 10, dpi = 300)
+ggsave( filename = file.path(output_dir,"CCI_by_condition_setting.png"),plot = p_cci_box,width = 15, height = 10, dpi = 300)
 #
 cci_distribution <- df_long%>%
   distinct(patient_id, condition, setting, charlson_score) %>%
@@ -210,8 +225,8 @@ cci_distribution <- df_long%>%
   ) %>%
   ungroup()
 #
-write.csv(cci_distribution,"cci_distribution.csv", row.names = FALSE)
-p_cci_distribution<-ggplot(cci_distribution,aes(x = setting, y = percentage, fill = charlson_score)) +
+write.csv(cci_distribution,file.path(output_dir,"cci_distribution.csv"), row.names = FALSE)
+p_cci_distribution<-ggplot(cci_distribution,aes(x = setting, y = percentage, fill = factor(charlson_score))) +
   geom_col(position = "stack", width = 0.7) +
   facet_wrap(~condition, ncol = 3) +
   scale_y_continuous(labels = scales::label_percent(scale = 1),limits = c(0, 100), breaks = seq(0, 100, 20)) +
@@ -224,7 +239,7 @@ p_cci_distribution<-ggplot(cci_distribution,aes(x = setting, y = percentage, fil
   theme_minimal(base_size = 12) +
   theme(plot.title = element_text(face = "bold"),strip.text = element_text(face = "bold"))
 #
-ggsave("CCI_distribution_stacked.png",p_cci_distribution,width = 15,height = 10,dpi = 300)
+ggsave( filename = file.path(output_dir,"CCI_distribution_stacked.png"),p_cci_distribution,width = 15,height = 10,dpi = 300)
 #--------------------------------------------------------------------------------------------------------------
 ggplot(df, aes(x = charlson_score)) +
   geom_bar() +
