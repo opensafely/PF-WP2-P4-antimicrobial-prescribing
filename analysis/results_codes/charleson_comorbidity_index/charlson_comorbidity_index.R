@@ -247,10 +247,16 @@ process_chunk <- function(data, pos) {
 
 # ------------------------------------------------------------
 # 8. Read the CSV in chunks
+# Chunked reading
 # ------------------------------------------------------------
 
 callback <- DataFrameCallback$new(
   function(x, pos) {
+
+    # Select only the variables required for CCI
+    x <- x %>%
+      select(all_of(required_vars))
+
     process_chunk(x, pos)
   }
 )
@@ -259,7 +265,6 @@ read_csv_chunked(
   file = input_file,
   callback = callback,
   chunk_size = chunk_size,
-  col_select = all_of(required_vars),
   col_types = cols(.default = col_guess()),
   progress = TRUE
 )
