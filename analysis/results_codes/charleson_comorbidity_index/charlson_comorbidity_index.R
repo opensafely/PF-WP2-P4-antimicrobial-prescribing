@@ -11,12 +11,17 @@ library(ggplot2)
 library(lubridate)
 library(scales)
 library(purrr)
-
+library(here)
 # ------------------------------------------------------------
 # 1. File paths and settings
 # ------------------------------------------------------------
 
-input_file <- "output/dataset_patients_2022-02-01.csv.gz"
+#input_file <- "output/dataset_patients_2022-02-01.csv.gz"
+
+input_file <- c(
+  "output/dataset_patients_2022-02-01.csv.gz",
+  "output/dataset_patients_2022-03-01.csv.gz"
+)
 
 output_dir <- "output/charlson_comorbity_index"
 
