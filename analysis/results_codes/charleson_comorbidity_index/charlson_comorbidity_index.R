@@ -200,19 +200,23 @@ process_chunk <- function(data, pos) {
     # Do not filter medication numerator > 0.
     # This preserves the original eligible population.
 
-    temp_counts <- data %>%
-      group_by(
-        year,
-        charlson_score
-      ) %>%
-      summarise(
-        n = n(),
-        .groups = "drop"
-      ) %>%
-      mutate(
-        condition = condition,
-        setting = setting
-      )
+   temp_counts <- data %>%
+   filter(
+    !is.na(.data[[med_col]]),
+    .data[[med_col]] > 0
+  ) %>%
+  group_by(
+    year,
+    charlson_score
+  ) %>%
+  summarise(
+    n = n(),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    condition = condition,
+    setting = setting
+    )
 
     chunk_counts[[med_col]] <- temp_counts
   }
