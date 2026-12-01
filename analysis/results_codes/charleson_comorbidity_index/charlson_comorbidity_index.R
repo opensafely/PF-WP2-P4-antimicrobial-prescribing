@@ -1,13 +1,8 @@
 
-# ============================================================#
-# OPENSAFELY: CHARLSON COMORBIDITY INDEX (CCI)                 #
-# Pharmacy First (PF) versus General Practice (GP)             #
-# Memory-optimised implementation                              #
-# ============================================================#
-
-# ------------------------------------------------------------
-# 1. PACKAGES AND OUTPUT DIRECTORY
-# ------------------------------------------------------------
+# ============================================================
+# CHARLSON COMORBIDITY INDEX (CCI)
+# Memory-efficient, chunk-based OpenSAFELY analysis
+# ============================================================
 
 library(readr)
 library(dplyr)
@@ -15,22 +10,57 @@ library(tidyr)
 library(ggplot2)
 library(lubridate)
 library(scales)
+library(purrr)
 
-output_dir <- "output/charlson_comorbity_index"
-
-dir.create(
-  output_dir,
-  recursive = TRUE,
-  showWarnings = FALSE
-)
+# ------------------------------------------------------------
+# 1. File paths and settings
+# ------------------------------------------------------------
 
 input_file <- "output/dataset_patients_2022-02-01.csv.gz"
 
-# -----------------------------------------------------------#
-# 2. Conditions and cci variables to keep                    #
-# -----------------------------------------------------------#
+output_dir <- "output/charlson_comorbity_index"
 
-conditions_to_keep <- c(
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Process 100,000 rows at a time.
+# If memory is still an issue, try 25,000 or 50,000.
+chunk_size <- 100000
+
+if (!file.exists(input_file)) {
+  stop("Input file not found: ", input_file)
+}
+
+# ------------------------------------------------------------
+# 2. Define the 17 Charlson comorbidity indicators and weights
+# ------------------------------------------------------------
+
+cci_weights <- c(
+  cancer_comor = 2,
+  cvd_comor = 1,
+  copd_comor = 1,
+  heart_failure_comor = 1,
+  connective_tissue_comor = 1,
+  dementia_comor = 1,
+  diabetes_comor = 1,
+  diabetes_complications_comor = 2,
+  hemiplegia_comor = 2,
+  hiv_comor = 6,
+  metastatic_cancer_comor = 6,
+  mild_liver_comor = 1,
+  moderate_severe_liver_comor = 3,
+  moderate_severe_renal_comor = 2,
+  mi_comor = 1,
+  peptic_ulcer_comor = 1,
+  peripheral_vascular_comor = 1
+)
+
+cci_vars <- names(cci_weights)
+
+# ------------------------------------------------------------
+# 3. Define the seven conditions and medication columns
+# ------------------------------------------------------------
+
+conditions <- c(
   "impetigo",
   "insectbite",
   "otitismedia",
@@ -40,270 +70,445 @@ conditions_to_keep <- c(
   "uti"
 )
 
-comorbidity_vars <- c(
-  "cancer_comor",
-  "cvd_comor",
-  "copd_comor",
-  "heart_failure_comor",
-  "connective_tissue_comor",
-  "dementia_comor",
-  "diabetes_comor",
-  "diabetes_complications_comor",
-  "hemiplegia_comor",
-  "hiv_comor",
-  "metastatic_cancer_comor",
-  "mild_liver_comor",
-  "moderate_severe_liver_comor",
-  "moderate_severe_renal_comor",
-  "mi_comor",
-  "peptic_ulcer_comor",
-  "peripheral_vascular_comor"
+pf_columns <- paste0(
+  "numerator_pf_medication_",
+  conditions
 )
 
-medication_vars <- c(
-  paste0(
-    "numerator_pf_medication_",
-    conditions_to_keep
-  ),
-  paste0(
-    "numerator_gp_medication_",
-    conditions_to_keep
-  )
+gp_columns <- paste0(
+  "numerator_gp_medication_",
+  conditions
 )
+
+medication_columns <- c(pf_columns, gp_columns)
+
+# ------------------------------------------------------------
+# 4. Define the columns required from the input dataset
+# ------------------------------------------------------------
 
 required_vars <- c(
   "patient_id",
   "index_date",
-  comorbidity_vars,
-  medication_vars
+  cci_vars,
+  medication_columns
 )
 
 # ------------------------------------------------------------
-# 3. ONLY REQUIRED COLUMNS
+# 5. Function to calculate Charlson score
 # ------------------------------------------------------------
 
-df <- read_csv(
-  input_file,
-  col_select = all_of(required_vars),
-  show_col_types = FALSE,
-  progress = FALSE
-)
+calculate_cci <- function(data) {
 
-# Required variables
-missing_vars <- setdiff(required_vars, names(df))
+  # Preserve missingness:
+  # if any component is missing, the total score is NA.
+  weighted_components <- Map(
+    function(variable, weight) {
 
-if (length(missing_vars) > 0) {
-  stop(
-    "Missing variables: ",
-    paste(missing_vars, collapse = ", ")
+      x <- data[[variable]]
+
+      ifelse(
+        is.na(x),
+        NA_real_,
+        ifelse(x == 1, weight, 0)
+      )
+
+    },
+    names(cci_weights),
+    as.numeric(cci_weights)
   )
+
+  data$charlson_score <- Reduce(
+    `+`,
+    weighted_components
+  )
+
+  data$charlsonGrp <- case_when(
+    is.na(data$charlson_score) ~ NA_character_,
+    data$charlson_score == 0 ~ "zero",
+    data$charlson_score <= 2 ~ "low",
+    data$charlson_score <= 4 ~ "medium",
+    data$charlson_score <= 6 ~ "high",
+    data$charlson_score >= 7 ~ "very high"
+  )
+
+  data$charlsonGrp <- factor(
+    data$charlsonGrp,
+    levels = c(
+      "zero",
+      "low",
+      "medium",
+      "high",
+      "very high"
+    )
+  )
+
+  data
 }
 
 # ------------------------------------------------------------
-# 4. CHARLSON COMORBIDITY INDEX
+# 6. Initialise small aggregated tables
 # ------------------------------------------------------------
 
-# Charlson weights
+# These objects contain aggregated counts only,
+# not patient-level records.
 
-df$charlson_score <- with(df,
+all_counts <- tibble()
 
-  2L * (cancer_comor == 1L) +
-
-  1L * (cvd_comor == 1L) +
-
-  1L * (copd_comor == 1L) +
-
-  1L * (heart_failure_comor == 1L) +
-
-  1L * (connective_tissue_comor == 1L) +
-
-  1L * (dementia_comor == 1L) +
-
-  1L * (diabetes_comor == 1L) +
-
-  2L * (diabetes_complications_comor == 1L) +
-
-  2L * (hemiplegia_comor == 1L) +
-
-  6L * (hiv_comor == 1L) +
-
-  6L * (metastatic_cancer_comor == 1L) +
-
-  1L * (mild_liver_comor == 1L) +
-
-  3L * (moderate_severe_liver_comor == 1L) +
-
-  2L * (moderate_severe_renal_comor == 1L) +
-
-  1L * (mi_comor == 1L) +
-
-  1L * (peptic_ulcer_comor == 1L) +
-
-  1L * (peripheral_vascular_comor == 1L)
-)
+all_patient_counts <- tibble()
 
 # ------------------------------------------------------------
-# 5. CHARLSON CATEGORIES
+# 7. Process each CSV chunk
 # ------------------------------------------------------------
 
-df$charlsonGrp <- cut(
-  df$charlson_score,
-  breaks = c(-Inf, 0, 2, 4, 6, Inf),
-  labels = c(1, 2, 3, 4, 5)
-)
+process_chunk <- function(data, pos) {
 
-df$year <- lubridate::year(df$index_date)
-
-# Score distribution
-print(table(df$charlson_score, useNA = "ifany"))
-
-print(table(df$charlsonGrp, useNA = "ifany"))
-
-# ------------------------------------------------------------
-# 6. PROCESS ONE CONDITION-SETTING COMBINATION
-# ------------------------------------------------------------
-# Fx to process one medication variable at a time.
-
-process_condition <- function(data, condition, setting) {
-
-  medication_column <- paste0(
-    "numerator_",
-    tolower(setting),
-    "_medication_",
-    condition
+  message(
+    "Processing chunk starting at row: ",
+    pos
   )
- 
-  # Relevant patients for this combination (those with a non zero medication count)
-  temp <- data %>%
-    filter(
-      !is.na(.data[[medication_column]]),
-      .data[[medication_column]] > 0
-    ) %>%
-    select(
-      patient_id,
-      year,
-      charlson_score
-    )
 
-  # CCI by year
-  summary_year <- temp %>%
-    group_by(year) %>%
-    summarise(
-      n = n_distinct(patient_id),
-      mean_cci = mean(charlson_score, na.rm = TRUE),
-      sd_cci = sd(charlson_score, na.rm = TRUE),
-      median_cci = median(charlson_score, na.rm = TRUE),
-      Q1 = quantile(charlson_score, 0.25, na.rm = TRUE),
-      Q3 = quantile(charlson_score, 0.75, na.rm = TRUE),
-      .groups = "drop"
-    ) %>%
+  # Derive calendar year
+  data <- data %>%
     mutate(
-      condition = condition,
-      setting = setting,
-      .before = 1
+      year = lubridate::year(as.Date(index_date))
     )
 
-  # Distribution by CCI score
-  summary_distribution <- temp %>%
-    count(charlson_score, name = "n") %>%
-    mutate(
-      percentage = n / sum(n) * 100,
-      condition = condition,
-      setting = setting
-    ) %>%
-    select(
-      condition,
-      setting,
-      charlson_score,
-      n,
-      percentage
+  # Calculate CCI
+  data <- calculate_cci(data)
+
+  # ----------------------------------------------------------
+  # 7a. Count patients by year, condition, setting and CCI
+  # ----------------------------------------------------------
+
+  chunk_counts <- list()
+
+  for (med_col in medication_columns) {
+
+    condition <- sub(
+      "^numerator_(pf|gp)_medication_",
+      "",
+      med_col
     )
 
-  #  Only aggregated outputs
-  list(
-    yearly = summary_year,
-    distribution = summary_distribution
-  )
-}
-
-# ------------------------------------------------------------
-# 7. PROCESS ALL CONDITIONS AND SETTINGS
-# ------------------------------------------------------------
-
-results <- list()
-
-for (condition in conditions_to_keep) {
-
-  for (setting in c("PF", "GP")) {
-
-    message(
-      "Processing: ",
-      condition,
-      " - ",
-      setting
+    setting <- ifelse(
+      grepl("^numerator_pf_", med_col),
+      "PF",
+      "GP"
     )
 
-    results[[paste(condition, setting, sep = "_")]] <-
-      process_condition(
-        data = df,
+    # Important:
+    # Do not filter medication numerator > 0.
+    # This preserves the original eligible population.
+
+    temp_counts <- data %>%
+      group_by(
+        year,
+        charlson_score
+      ) %>%
+      summarise(
+        n = n(),
+        .groups = "drop"
+      ) %>%
+      mutate(
         condition = condition,
         setting = setting
       )
 
-    invisible(gc())
+    chunk_counts[[med_col]] <- temp_counts
   }
+
+  chunk_counts <- bind_rows(chunk_counts)
+
+  # Append only the aggregated counts
+  all_counts <<- bind_rows(
+    all_counts,
+    chunk_counts
+  )
+
+  # ----------------------------------------------------------
+  # 7b. Count distinct patients by year
+  # ----------------------------------------------------------
+
+  chunk_patients <- data %>%
+    distinct(year, patient_id) %>%
+    count(
+      year,
+      name = "n_patients"
+    )
+
+  all_patient_counts <<- bind_rows(
+    all_patient_counts,
+    chunk_patients
+  )
+
+  # Release temporary objects
+  rm(data, chunk_counts, chunk_patients, temp_counts)
+
+  invisible(NULL)
 }
 
 # ------------------------------------------------------------
-# 8. COMBINE AGGREGATED RESULTS
+# 8. Read the CSV in chunks
 # ------------------------------------------------------------
 
-cci_yearly <- bind_rows(
-  lapply(results, function(x) x$yearly)
+callback <- DataFrameCallback$new(
+  function(x, pos) {
+    process_chunk(x, pos)
+  }
 )
 
-cci_distribution <- bind_rows(
-  lapply(results, function(x) x$distribution)
+read_csv_chunked(
+  file = input_file,
+  callback = callback,
+  chunk_size = chunk_size,
+  col_select = all_of(required_vars),
+  col_types = cols(.default = col_guess()),
+  progress = TRUE
 )
 
-# ------------------------------------------------------------
-# 9. OVERALL PF VERSUS GP COMPARISON
-# ------------------------------------------------------------
-# Each condition-setting combination is summarised separately(This is not a unique-patient overall cohort estimate).
+message("Finished processing all chunks.")
 
-cci_comparison <- cci_yearly %>%
-  group_by(year, setting) %>%
+# ------------------------------------------------------------
+# 9. Combine aggregated counts across chunks
+# ------------------------------------------------------------
+
+cci_counts <- all_counts %>%
+  group_by(
+    year,
+    setting,
+    condition,
+    charlson_score
+  ) %>%
   summarise(
-    n_condition_records = sum(n, na.rm = TRUE),
-
-    mean_cci = weighted.mean(
-      mean_cci,
-      w = n,
-      na.rm = TRUE
-    ),
-
+    n = sum(n),
     .groups = "drop"
   )
 
+patient_counts <- all_patient_counts %>%
+  group_by(year) %>%
+  summarise(
+    n_patients = sum(n_patients),
+    .groups = "drop"
+  )
+
+rm(all_counts, all_patient_counts)
+
 # ------------------------------------------------------------
-# 10. CONDITION-SPECIFIC SUMMARY
+# 10. Add Charlson score categories
 # ------------------------------------------------------------
 
-cci_by_condition <- cci_yearly %>%
-  select(
-    year,
-    condition,
-    setting,
-    n,
-    mean_cci,
-    sd_cci,
-    median_cci,
-    Q1,
-    Q3
+cci_counts <- cci_counts %>%
+  mutate(
+    charlsonGrp = case_when(
+      is.na(charlson_score) ~ NA_character_,
+      charlson_score == 0 ~ "zero",
+      charlson_score <= 2 ~ "low",
+      charlson_score <= 4 ~ "medium",
+      charlson_score <= 6 ~ "high",
+      charlson_score >= 7 ~ "very high"
+    ),
+    charlsonGrp = factor(
+      charlsonGrp,
+      levels = c(
+        "zero",
+        "low",
+        "medium",
+        "high",
+        "very high"
+      )
+    )
   )
 
 # ------------------------------------------------------------
-# 11. CSV OUTPUTS
+# 11. Weighted quantile function
+# Reconstructs R's type = 7 quantiles from frequency counts
+# ------------------------------------------------------------
+
+weighted_quantile <- function(score, count, probability) {
+
+  valid <- !is.na(score) & count > 0
+
+  score <- score[valid]
+  count <- count[valid]
+
+  if (length(score) == 0) {
+    return(NA_real_)
+  }
+
+  ordering <- order(score)
+
+  score <- score[ordering]
+  count <- count[ordering]
+
+  total_n <- sum(count)
+
+  if (total_n == 1) {
+    return(score[1])
+  }
+
+  h <- (total_n - 1) * probability + 1
+
+  lower_position <- floor(h)
+  upper_position <- ceiling(h)
+
+  cumulative <- cumsum(count)
+
+  lower_index <- which(
+    cumulative >= lower_position
+  )[1]
+
+  upper_index <- which(
+    cumulative >= upper_position
+  )[1]
+
+  lower_value <- score[lower_index]
+  upper_value <- score[upper_index]
+
+  lower_value +
+    (h - lower_position) *
+    (upper_value - lower_value)
+}
+
+# ------------------------------------------------------------
+# 12. Summary statistics from aggregated counts
+# ------------------------------------------------------------
+
+summarise_cci_counts <- function(data, grouping_vars) {
+
+  data %>%
+    group_by(
+      across(all_of(grouping_vars))
+    ) %>%
+    group_modify(~ {
+
+      total_n <- sum(.x$n)
+
+      valid_data <- .x %>%
+        filter(
+          !is.na(charlson_score),
+          n > 0
+        )
+
+      scored_n <- sum(valid_data$n)
+
+      if (scored_n == 0) {
+
+        return(
+          tibble(
+            n = total_n,
+            n_scored = 0,
+            mean_cci = NA_real_,
+            sd_cci = NA_real_,
+            median_cci = NA_real_,
+            q1 = NA_real_,
+            q3 = NA_real_
+          )
+        )
+      }
+
+      weighted_mean <- sum(
+        valid_data$charlson_score *
+          valid_data$n
+      ) / scored_n
+
+      weighted_variance <- if (scored_n > 1) {
+        sum(
+          valid_data$n *
+            (valid_data$charlson_score - weighted_mean)^2
+        ) / (scored_n - 1)
+      } else {
+        NA_real_
+      }
+
+      tibble(
+        n = total_n,
+        n_scored = scored_n,
+        mean_cci = weighted_mean,
+        sd_cci = sqrt(weighted_variance),
+        median_cci = weighted_quantile(
+          valid_data$charlson_score,
+          valid_data$n,
+          0.50
+        ),
+        q1 = weighted_quantile(
+          valid_data$charlson_score,
+          valid_data$n,
+          0.25
+        ),
+        q3 = weighted_quantile(
+          valid_data$charlson_score,
+          valid_data$n,
+          0.75
+        )
+      )
+
+    }) %>%
+    ungroup()
+}
+
+# ------------------------------------------------------------
+# 13. CCI comparison by year and setting
+# ------------------------------------------------------------
+
+# Pool the seven condition-specific records, as in the
+# original long-format comparison.
+
+comparison_counts <- cci_counts %>%
+  group_by(
+    year,
+    setting,
+    charlson_score
+  ) %>%
+  summarise(
+    n = sum(n),
+    .groups = "drop"
+  )
+
+cci_comparison <- summarise_cci_counts(
+  comparison_counts,
+  c("year", "setting")
+)
+
+# Add the number of distinct patients per year.
+# This assumes one input row per patient.
+
+cci_comparison <- cci_comparison %>%
+  left_join(
+    patient_counts,
+    by = "year"
+  )
+
+# ------------------------------------------------------------
+# 14. CCI by year, condition and setting
+# ------------------------------------------------------------
+
+cci_by_condition <- summarise_cci_counts(
+  cci_counts,
+  c("year", "condition", "setting")
+)
+
+# ------------------------------------------------------------
+# 15. CCI score distribution
+# ------------------------------------------------------------
+
+cci_distribution <- cci_counts %>%
+  group_by(
+    year,
+    condition,
+    setting
+  ) %>%
+  mutate(
+    total_n = sum(n),
+    percent = ifelse(
+      total_n > 0,
+      100 * n / total_n,
+      NA_real_
+    )
+  ) %>%
+  ungroup()
+
+# ------------------------------------------------------------
+# 16. Save CSV outputs
 # ------------------------------------------------------------
 
 write_csv(
@@ -322,10 +527,10 @@ write_csv(
 )
 
 # ------------------------------------------------------------
-# 12. PLOT: OVERALL CCI OVER TIME
+# 17. Plot 1: Mean CCI by year and prescribing setting
 # ------------------------------------------------------------
 
-p_cci <- ggplot(
+p_comparison <- ggplot(
   cci_comparison,
   aes(
     x = year,
@@ -334,166 +539,145 @@ p_cci <- ggplot(
     group = setting
   )
 ) +
-
   geom_line(linewidth = 1) +
-
-  geom_point(size = 3) +
-
+  geom_point(size = 2) +
+  geom_errorbar(
+    aes(
+      ymin = mean_cci - sd_cci,
+      ymax = mean_cci + sd_cci
+    ),
+    width = 0.15
+  ) +
   labs(
-    title = "Charlson Comorbidity Index over time",
-    subtitle = "Weighted mean CCI by healthcare setting",
+    title = "Mean Charlson comorbidity Index by year",
     x = "Year",
-    y = "Mean Charlson Comorbidity Index",
+    y = "Mean Charlson score",
     colour = "Setting"
   ) +
-
-  theme_minimal(base_size = 13) +
-
-  theme(
-    plot.title = element_text(face = "bold"),
-    legend.position = "bottom",
-    panel.grid.minor = element_blank()
-  )
+  theme_minimal()
 
 ggsave(
   filename = file.path(
     output_dir,
     "cci_comparison.png"
   ),
-  plot = p_cci,
-  width = 10,
-  height = 6,
+  plot = p_comparison,
+  width = 12,
+  height = 7,
   dpi = 300
 )
 
 # ------------------------------------------------------------
-# 13. PLOT: CCI BY CONDITION AND SETTING
+# 18. Plot 2: Mean CCI by condition, year and setting
 # ------------------------------------------------------------
 
-p_cci_box <- ggplot(
+p_condition <- ggplot(
   cci_by_condition,
   aes(
-    x = setting,
-    y = median_cci,
-    colour = setting
+    x = year,
+    y = mean_cci,
+    colour = setting,
+    group = setting
   )
 ) +
-
-  geom_point(size = 2.5) +
-
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 1.8) +
   geom_errorbar(
     aes(
-      ymin = Q1,
-      ymax = Q3
+      ymin = mean_cci - sd_cci,
+      ymax = mean_cci + sd_cci
     ),
-    width = 0.15,
-    linewidth = 0.7
+    width = 0.15
   ) +
-
   facet_wrap(
-    ~condition,
-    scales = "free_y",
-    ncol = 4
+    ~ condition,
+    scales = "free_y"
   ) +
-
   labs(
-    title = "Charlson Comorbidity Index by condition and setting",
-    subtitle = "Median and interquartile range",
-    x = "Healthcare setting",
-    y = "Charlson Comorbidity Index"
+    title = "Charlson comorbidity Index by condition and setting",
+    x = "Year",
+    y = "Mean Charlson score",
+    colour = "Setting"
   ) +
-
-  theme_minimal(base_size = 12) +
-
-  theme(
-    legend.position = "none",
-    strip.text = element_text(face = "bold"),
-    plot.title = element_text(face = "bold")
-  )
+  theme_minimal()
 
 ggsave(
   filename = file.path(
     output_dir,
     "CCI_by_condition_setting.png"
   ),
-  plot = p_cci_box,
+  plot = p_condition,
   width = 15,
   height = 10,
   dpi = 300
 )
 
 # ------------------------------------------------------------
-# 14. PLOT: CCI DISTRIBUTION
+# 19. Plot 3: Distribution of CCI categories
 # ------------------------------------------------------------
 
-p_cci_distribution <- ggplot(
-  cci_distribution,
-  aes(
-    x = setting,
-    y = percentage,
-    fill = factor(charlson_score)
-  )
-) +
-
-  geom_col(
-    position = "stack",
-    width = 0.7
-  ) +
-
-  facet_wrap(
-    ~condition,
-    ncol = 3
-  ) +
-
-  scale_y_continuous(
-    labels = scales::label_percent(scale = 1),
-    limits = c(0, 100),
-    breaks = seq(0, 100, 20)
-  ) +
-
-  scale_fill_brewer(
-    palette = "YlOrRd",
-    name = "Charlson score"
-  ) +
-
-  labs(
-    title = "Distribution of comorbidity severity by condition and setting",
-    x = "Healthcare setting",
-    y = "Percentage of patients"
-  ) +
-
-  theme_minimal(base_size = 12) +
-
-  theme(
-    plot.title = element_text(face = "bold"),
-    strip.text = element_text(face = "bold")
+distribution_plot_data <- cci_distribution %>%
+  filter(
+    !is.na(charlsonGrp),
+    !is.na(percent)
   )
 
-ggsave(
-  filename = file.path(
-    output_dir,
-    "CCI_distribution_stacked.png"
-  ),
-  plot = p_cci_distribution,
-  width = 15,
-  height = 10,
-  dpi = 300
+if (nrow(distribution_plot_data) > 0) {
+
+  p_distribution <- ggplot(distribution_plot_data,aes(x = factor(year),y = percent,fill = charlsonGrp)) +
+    geom_col(position = "stack") +
+    facet_grid(condition ~ setting) +
+    scale_y_continuous(labels = label_percent(scale = 1)) +
+    labs(
+      title = "Distribution of Charlson comorbidity categories",
+      x = "Year",
+      y = "Percentage of patients",
+      fill = "CCI category"
+    ) +
+    theme_minimal() +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+  ggsave(
+    filename = file.path(
+      output_dir,
+      "CCI_distribution_stacked.png"
+    ),
+    plot = p_distribution,
+    width = 15,
+    height = 12,
+    dpi = 300
+  )
+
+} else {
+
+  message(
+    "CCI distribution plot skipped: no non-missing CCI categories."
+  )
+
+}
+
+# ------------------------------------------------------------
+# 20. Final checks
+# ------------------------------------------------------------
+
+message("CCI analysis completed.")
+
+message(
+  "Number of rows in CCI comparison: ",
+  nrow(cci_comparison)
 )
 
-# ------------------------------------------------------------
-# 15. CHECKS
-# ------------------------------------------------------------
+message(
+  "Number of rows in CCI by condition: ",
+  nrow(cci_by_condition)
+)
 
-print(cci_comparison)
+message(
+  "Number of rows in CCI distribution: ",
+  nrow(cci_distribution)
+)
 
-print(cci_by_condition)
-
-print(cci_distribution)
-
-message("CCI analysis completed successfully.")
-
-# Release unused objects
-rm(results)
-
-invisible(gc())
-
+message(
+  "Outputs saved in: ",
+  output_dir
+)
