@@ -17,6 +17,7 @@ library(here)
 # ------------------------------------------------------------
 
 #input_file <- "output/dataset_patients_2022-02-01.csv.gz"
+input_file <- "output/dataset_patients_2026-01-01.csv.gz"
 
 output_dir <- "output/charlson_comorbity_index"
 
