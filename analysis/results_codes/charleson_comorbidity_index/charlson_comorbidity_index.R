@@ -233,12 +233,16 @@ process_chunk <- function(data, pos) {
   # 7b. Count distinct patients by year
   # ----------------------------------------------------------
 
+  #chunk_patients <- data %>%
+   # distinct(year, patient_id) %>%
+   # count(
+    #  year,
+     # name = "n_patients"
+    #)
+    #
   chunk_patients <- data %>%
-    distinct(year, patient_id) %>%
-    count(
-      year,
-      name = "n_patients"
-    )
+  distinct(year, patient_id) %>%
+  count(year, name = "n_patients")
 
   all_patient_counts <<- bind_rows(
     all_patient_counts,
