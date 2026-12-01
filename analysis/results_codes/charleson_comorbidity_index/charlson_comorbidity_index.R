@@ -55,11 +55,9 @@ cci_weights <- c(
 )
 
 cci_vars <- names(cci_weights)
-
-# ------------------------------------------------------------
+# ------------------------------------------------------------#
 # 3. Define the seven conditions and medication columns
 # ------------------------------------------------------------
-
 conditions <- c(
   "impetigo",
   "insectbite",
