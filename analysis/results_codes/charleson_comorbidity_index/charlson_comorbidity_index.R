@@ -87,6 +87,7 @@ medication_columns <- c(pf_columns, gp_columns)
 required_vars <- c(
   "patient_id",
   "index_date",
+  "age",
   cci_vars,
   medication_columns
 )
@@ -255,7 +256,8 @@ callback <- DataFrameCallback$new(
 
     # Select only the variables required for CCI
     x <- x %>%
-      select(all_of(required_vars))
+      select(all_of(required_vars))%>%
+      filter(age >=18)  
 
     process_chunk(x, pos)
   }
