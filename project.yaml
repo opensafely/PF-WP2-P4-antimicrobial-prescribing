@@ -529,9 +529,9 @@ actions:
   process_charleson_comorbidity_index:
     run: r:v2 analysis/results_codes/charleson_comorbidity_index/charlson_comorbidity_index.R
     needs: 
-      #- combine_monthly_patient_gz
       - generate_patient_dataset_2022_02_01
-      - generate_patient_dataset_2026_01_01
+      #- generate_patient_dataset_2026_01_01
+      #- combine_monthly_patient_gz
     outputs:
       moderately_sensitive:
         cci_comparison: output/charlson_comorbity_index/cci_comparison.csv
