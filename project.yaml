@@ -531,6 +531,7 @@ actions:
     needs: 
       #- combine_monthly_patient_gz
       - generate_patient_dataset_2022_02_01
+      - generate_patient_dataset_2026_01_01
     outputs:
       moderately_sensitive:
         cci_comparison: output/charlson_comorbity_index/cci_comparison.csv
