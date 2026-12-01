@@ -1,9 +1,9 @@
 
-# ============================================================
-# OPENSAFELY: CHARLSON COMORBIDITY INDEX (CCI)
-# Pharmacy First (PF) versus General Practice (GP)
-# Memory-optimised implementation
-# ============================================================
+# ============================================================#
+# OPENSAFELY: CHARLSON COMORBIDITY INDEX (CCI)                 #
+# Pharmacy First (PF) versus General Practice (GP)             #
+# Memory-optimised implementation                              #
+# ============================================================#
 
 # ------------------------------------------------------------
 # 1. PACKAGES AND OUTPUT DIRECTORY
@@ -26,9 +26,9 @@ dir.create(
 
 input_file <- "output/dataset_patients_2022-02-01.csv.gz"
 
-# ------------------------------------------------------------
-# 2. CONDITIONS AND VARIABLES
-# ------------------------------------------------------------
+# -----------------------------------------------------------#
+# 2. Conditions and cci variables to keep                    #
+# -----------------------------------------------------------#
 
 conditions_to_keep <- c(
   "impetigo",
@@ -79,7 +79,7 @@ required_vars <- c(
 )
 
 # ------------------------------------------------------------
-# 3. READ ONLY REQUIRED COLUMNS
+# 3. ONLY REQUIRED COLUMNS
 # ------------------------------------------------------------
 
 df <- read_csv(
@@ -89,7 +89,7 @@ df <- read_csv(
   progress = FALSE
 )
 
-# Check required variables
+# Required variables
 missing_vars <- setdiff(required_vars, names(df))
 
 if (length(missing_vars) > 0) {
@@ -100,10 +100,10 @@ if (length(missing_vars) > 0) {
 }
 
 # ------------------------------------------------------------
-# 4. CALCULATE CHARLSON COMORBIDITY INDEX
+# 4. CHARLSON COMORBIDITY INDEX
 # ------------------------------------------------------------
 
-# Original Charlson weights
+# Charlson weights
 
 df$charlson_score <- with(df,
 
@@ -154,7 +154,7 @@ df$charlsonGrp <- cut(
 
 df$year <- lubridate::year(df$index_date)
 
-# Check score distribution
+# Score distribution
 print(table(df$charlson_score, useNA = "ifany"))
 
 print(table(df$charlsonGrp, useNA = "ifany"))
@@ -162,9 +162,7 @@ print(table(df$charlsonGrp, useNA = "ifany"))
 # ------------------------------------------------------------
 # 6. PROCESS ONE CONDITION-SETTING COMBINATION
 # ------------------------------------------------------------
-
-# Instead of pivot_longer() across the entire dataset,
-# process one medication variable at a time.
+# Fx to process one medication variable at a time.
 
 process_condition <- function(data, condition, setting) {
 
@@ -174,8 +172,8 @@ process_condition <- function(data, condition, setting) {
     "_medication_",
     condition
   )
-
-  # Retain only relevant patients for this combination
+ 
+  # Relevant patients for this combination (those with a non zero medication count)
   temp <- data %>%
     filter(
       !is.na(.data[[medication_column]]),
@@ -187,7 +185,7 @@ process_condition <- function(data, condition, setting) {
       charlson_score
     )
 
-  # Aggregate CCI by year
+  # CCI by year
   summary_year <- temp %>%
     group_by(year) %>%
     summarise(
@@ -205,7 +203,7 @@ process_condition <- function(data, condition, setting) {
       .before = 1
     )
 
-  # Aggregate distribution by CCI score
+  # Distribution by CCI score
   summary_distribution <- temp %>%
     count(charlson_score, name = "n") %>%
     mutate(
@@ -221,7 +219,7 @@ process_condition <- function(data, condition, setting) {
       percentage
     )
 
-  # Return only aggregated outputs
+  #  Only aggregated outputs
   list(
     yearly = summary_year,
     distribution = summary_distribution
@@ -271,10 +269,7 @@ cci_distribution <- bind_rows(
 # ------------------------------------------------------------
 # 9. OVERALL PF VERSUS GP COMPARISON
 # ------------------------------------------------------------
-
-# Important:
-# Each condition-setting combination is summarised separately.
-# This is not a unique-patient overall cohort estimate.
+# Each condition-setting combination is summarised separately(This is not a unique-patient overall cohort estimate).
 
 cci_comparison <- cci_yearly %>%
   group_by(year, setting) %>%
@@ -308,7 +303,7 @@ cci_by_condition <- cci_yearly %>%
   )
 
 # ------------------------------------------------------------
-# 11. SAVE CSV OUTPUTS
+# 11. CSV OUTPUTS
 # ------------------------------------------------------------
 
 write_csv(
@@ -486,7 +481,7 @@ ggsave(
 )
 
 # ------------------------------------------------------------
-# 15. FINAL CHECKS
+# 15. CHECKS
 # ------------------------------------------------------------
 
 print(cci_comparison)
@@ -502,6 +497,3 @@ rm(results)
 
 invisible(gc())
 
-# ============================================================
-# END OF SCRIPT
-# ============================================================
