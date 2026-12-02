@@ -57,7 +57,6 @@ GP_connect <- as.Date("2025-10-01")   # recording change in GP records
 # nobody is at risk there).
 #offset_type <- "population"
 offset_type <- "eligible"
-
 adjust_season <- TRUE      # add annual Fourier terms (sin/cos 12 months)
 main_corstr   <- "ar1"     # working correlation for the main models
 corstrs       <- c("ar1", "exchangeable", "independence")
