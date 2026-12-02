@@ -640,7 +640,7 @@ if (nrow(distribution_plot_data) > 0) {
 
   p_distribution <- ggplot(distribution_plot_data,aes(x = factor(year),y = percent,fill = charlsonGrp)) + #x = factor(year)
     #geom_col(position = "stack") + 
-    geom_col(position = position_dodge(width = 0.9))
+    geom_col(position = position_dodge(width = 0.9))+
     facet_grid(condition ~ setting) +
     scale_y_continuous(labels = label_percent(scale = 1)) +
     labs(
