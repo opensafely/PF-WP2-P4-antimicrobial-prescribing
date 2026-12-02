@@ -554,7 +554,7 @@ p_comparison <- ggplot(
   )
 ) +
   geom_line(linewidth = 1) +
-  geom_point(size = 2) +
+  geom_point(size = 4) +
   geom_errorbar(
     aes(
       ymin = mean_cci - sd_cci,
@@ -595,7 +595,7 @@ p_condition <- ggplot(
   )
 ) +
   geom_line(linewidth = 0.9) +
-  geom_point(size = 1.8) +
+  geom_point(size = 4) +
   geom_errorbar(
     aes(
       ymin = mean_cci - sd_cci,
