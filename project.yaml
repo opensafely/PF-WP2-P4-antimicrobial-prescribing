@@ -1453,14 +1453,98 @@ actions:
     outputs:
       moderately_sensitive:
         practice_level_data: output/practice_level_data_by_practice_only.csv
-  
+  process_gee:
+    run: r:v2 analysis/results_codes/gee/gee.R
+    needs: [process_measures_to_practice_dataset_by_practice_only]
+    outputs:
+      moderately_sensitive:
+        #-------------------------------------------------------------
+        # PART A: Single-group GEE — 7 PF conditions
+        #-------------------------------------------------------------
+        A_data_checks: output/gee/A_data_checks.csv
+        A_single_irr_all_structures: output/gee/A_single_irr_all_structures.csv
+        A_single_diagnostics: output/gee/A_single_diagnostics.csv
+        A_single_main_table: output/gee/A_single_main_table.csv
+        A_forest_all_conditions: output/gee/A_forest_all_conditions.png
+        A_sensitivity_corstr: output/gee/A_sensitivity_corstr.png
+        # UTI
+        A_uti_observed_fitted: output/gee/A_uti_observed_fitted.png
+        A_uti_resid_vs_fitted: output/gee/A_uti_resid_vs_fitted.png
+        A_uti_resid_vs_time: output/gee/A_uti_resid_vs_time.png
+        A_uti_resid_acf: output/gee/A_uti_resid_acf.png
+
+        # Sinusitis
+        A_sinusitis_observed_fitted: output/gee/A_sinusitis_observed_fitted.png
+        A_sinusitis_resid_vs_fitted: output/gee/A_sinusitis_resid_vs_fitted.png
+        A_sinusitis_resid_vs_time: output/gee/A_sinusitis_resid_vs_time.png
+        A_sinusitis_resid_acf: output/gee/A_sinusitis_resid_acf.png
+
+        # Insect bite
+        A_insectbite_observed_fitted: output/gee/A_insectbite_observed_fitted.png
+        A_insectbite_resid_vs_fitted: output/gee/A_insectbite_resid_vs_fitted.png
+        A_insectbite_resid_vs_time: output/gee/A_insectbite_resid_vs_time.png
+        A_insectbite_resid_acf: output/gee/A_insectbite_resid_acf.png
+
+        # Otitis media
+        A_otitismedia_observed_fitted: output/gee/A_otitismedia_observed_fitted.png
+        A_otitismedia_resid_vs_fitted: output/gee/A_otitismedia_resid_vs_fitted.png
+        A_otitismedia_resid_vs_time: output/gee/A_otitismedia_resid_vs_time.png
+        A_otitismedia_resid_acf: output/gee/A_otitismedia_resid_acf.png
+
+        # Sore throat
+        A_sorethroat_observed_fitted: output/gee/A_sorethroat_observed_fitted.png
+        A_sorethroat_resid_vs_fitted: output/gee/A_sorethroat_resid_vs_fitted.png
+        A_sorethroat_resid_vs_time: output/gee/A_sorethroat_resid_vs_time.png
+        A_sorethroat_resid_acf: output/gee/A_sorethroat_resid_acf.png
+
+        # Shingles
+        A_shingles_observed_fitted: output/gee/A_shingles_observed_fitted.png
+        A_shingles_resid_vs_fitted: output/gee/A_shingles_resid_vs_fitted.png
+        A_shingles_resid_vs_time: output/gee/A_shingles_resid_vs_time.png
+        A_shingles_resid_acf: output/gee/A_shingles_resid_acf.png
+
+        # Impetigo
+        A_impetigo_observed_fitted: output/gee/A_impetigo_observed_fitted.png
+        A_impetigo_resid_vs_fitted: output/gee/A_impetigo_resid_vs_fitted.png
+        A_impetigo_resid_vs_time: output/gee/A_impetigo_resid_vs_time.png
+        A_impetigo_resid_acf: output/gee/A_impetigo_resid_acf.png
+
+        #-------------------------------------------------------------
+        # PART B: Controlled GEE — 3 condition-control pairs
+        #-------------------------------------------------------------
+        B_data_checks: output/gee/B_data_checks.csv
+        B_controlled_irr_all_structures: output/gee/B_controlled_irr_all_structures.csv
+        B_controlled_contrasts: output/gee/B_controlled_contrasts.csv
+        B_controlled_diagnostics: output/gee/B_controlled_diagnostics.csv
+        B_controlled_main_table: output/gee/B_controlled_main_table.csv
+        B_forest_controlled: output/gee/B_forest_controlled.png
+
+        # UTI vs vulvovaginal candidiasis
+        B_uti_observed_fitted: output/gee/B_uti_vs_control_observed_fitted.png
+        B_uti_resid_vs_fitted: output/gee/B_uti_vs_control_resid_vs_fitted.png
+        B_uti_resid_vs_time: output/gee/B_uti_vs_control_resid_vs_time.png
+        B_uti_resid_acf: output/gee/B_uti_vs_control_resid_acf.png
+
+        # Insect bite vs allergic conjunctivitis
+        B_insectbite_observed_fitted: output/gee/B_insectbite_vs_control_observed_fitted.png
+        B_insectbite_resid_vs_fitted: output/gee/B_insectbite_vs_control_resid_vs_fitted.png
+        B_insectbite_resid_vs_time: output/gee/B_insectbite_vs_control_resid_vs_time.png
+        B_insectbite_resid_acf: output/gee/B_insectbite_vs_control_resid_acf.png
+
+        # Sore throat vs acute bronchitis
+        B_sorethroat_observed_fitted: output/gee/B_sorethroat_vs_control_observed_fitted.png
+        B_sorethroat_resid_vs_fitted: output/gee/B_sorethroat_vs_control_resid_vs_fitted.png
+        B_sorethroat_resid_vs_time: output/gee/B_sorethroat_vs_control_resid_vs_time.png
+        B_sorethroat_resid_acf: output/gee/B_sorethroat_vs_control_resid_acf.png
+        C_assessment_summary: output/gee/C_assessment_summary.csv
+
   #Region new approach (one by one, measures approach)
   #step_1
   generate_patient_measures_for_region:
     run: ehrql:v1 generate-measures analysis/practice_variables/measures_region_Arnaud.py --output output/region_measures.csv
     outputs:
       highly_sensitive:
-        measure_tables: output/region_measures.csv
+        measure_tables: output/region_measures.csv 
         
   # region-level data step 2.0: aggregate patient measures to practice-level data only!!!!
   process_measures_to_region_dataset_by_region_only: # i added _Arnaud to the script name .py  
