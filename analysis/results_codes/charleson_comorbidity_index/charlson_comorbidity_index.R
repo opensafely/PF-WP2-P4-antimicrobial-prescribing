@@ -543,25 +543,10 @@ write_csv(
 # ------------------------------------------------------------
 # 17. Plot 1: Mean CCI by year and prescribing setting
 # ------------------------------------------------------------
-
-p_comparison <- ggplot(
-  cci_comparison,
-  aes(
-    x = year,
-    y = mean_cci,
-    colour = setting,
-    group = setting
-  )
-) +
+p_comparison <- ggplot(cci_comparison,aes(x = year,y = mean_cci,colour = setting,group = setting)) +
   geom_line(linewidth = 1) +
   geom_point(size = 4) +
-  geom_errorbar(
-    aes(
-      ymin = mean_cci - sd_cci,
-      ymax = mean_cci + sd_cci
-    ),
-    width = 0.15
-  ) +
+  geom_errorbar(aes(ymin = mean_cci - sd_cci,ymax = mean_cci + sd_cci),width = 0.15) +
   labs(
     title = "Mean Charlson comorbidity Index by year",
     x = "Year",
@@ -580,6 +565,126 @@ ggsave(
   height = 7,
   dpi = 300
 )
+
+
+# ------------------------------------------------------------
+# 17. NEW PLOT: CCI boxplot with mean by year and setting
+# ------------------------------------------------------------
+# The input is already aggregated into score frequencies. Therefore,
+# calculate the boxplot statistics directly from the frequency table.
+# This avoids uncount() and does not recreate patient-level rows.
+# Whiskers use the standard Tukey rule: the most extreme observed scores
+# within 1.5 * IQR of Q1 and Q3. The mean is overlaid as a white diamond.
+
+# Calculate Tukey whisker endpoints from the aggregated score counts.
+cci_boxplot_whiskers <- comparison_counts %>%
+  filter(
+    !is.na(charlson_score),
+    n > 0
+  ) %>%
+  group_by(year, setting) %>%
+  group_modify(~ {
+    q1 <- weighted_quantile(
+      .x$charlson_score,
+      .x$n,
+      0.25
+    )
+    q3 <- weighted_quantile(
+      .x$charlson_score,
+      .x$n,
+      0.75
+    )
+    iqr <- q3 - q1
+
+    lower_fence <- q1 - 1.5 * iqr
+    upper_fence <- q3 + 1.5 * iqr
+
+    tibble(
+      lower_whisker = min(
+        .x$charlson_score[.x$charlson_score >= lower_fence],
+        na.rm = TRUE
+      ),
+      upper_whisker = max(
+        .x$charlson_score[.x$charlson_score <= upper_fence],
+        na.rm = TRUE
+      )
+    )
+  }) %>%
+  ungroup()
+
+cci_boxplot_data <- cci_comparison %>%
+  left_join(
+    cci_boxplot_whiskers,
+    by = c("year", "setting")
+  ) %>%
+  filter(
+    !is.na(q1),
+    !is.na(q3),
+    !is.na(mean_cci)
+  ) %>%
+  mutate(
+    year_factor = factor(year)
+  )
+
+p_comparison <- ggplot(
+  cci_boxplot_data,
+  aes(
+    x = year_factor,
+    fill = setting,
+    group = interaction(year_factor, setting)
+  )
+) +
+  geom_boxplot(
+    aes(
+      ymin = lower_whisker,
+      lower = q1,
+      middle = median_cci,
+      upper = q3,
+      ymax = upper_whisker
+    ),
+    stat = "identity",
+    position = position_dodge(width = 0.75),
+    width = 0.6,
+    alpha = 0.45,
+    colour = "grey25"
+  ) +
+  geom_point(
+    aes(
+      y = mean_cci,
+      colour = setting,
+      group = setting
+    ),
+    position = position_dodge(width = 0.75),
+    shape = 23,
+    fill = "white",
+    size = 3.5,
+    stroke = 1
+  ) +
+  labs(
+    title = "Charlson comorbidity score distribution and mean by year",
+    subtitle = "Boxes show the interquartile range; centre line shows the median; diamonds show the mean",
+    x = "Year",
+    y = "Charlson comorbidity score",
+    fill = "Setting",
+    colour = "Setting"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    plot.title = element_text(face = "bold")
+  )
+
+ggsave(
+  filename = file.path(
+    output_dir,
+    "cci_comparison_boxplot_mean.png"
+  ),
+  plot = p_comparison,
+  width = 12,
+  height = 7,
+  dpi = 300
+)
+
 
 # ------------------------------------------------------------
 # 18. Plot 2: Mean CCI by condition, year and setting
