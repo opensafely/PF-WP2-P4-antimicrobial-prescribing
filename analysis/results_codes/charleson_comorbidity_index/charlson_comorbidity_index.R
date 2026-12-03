@@ -746,9 +746,10 @@ if (nrow(distribution_plot_data) > 0) {
   p_distribution <- ggplot(distribution_plot_data,aes(x = factor(year),y = percent,fill = charlsonGrp)) + #x = factor(year)
     #geom_col(position = "stack") + 
     geom_col(position = position_dodge(width = 0.9))+
-    geom_text(aes(label = paste0(round(percent, 1), "%")), position = position_dodge(width = 0.9),vjust = -0.5,size = 3.5) +
+    #geom_text(aes(label = paste0(round(percent, 1), "%")), position = position_dodge(width = 0.9),vjust = -0.5,size = 3.5) +
     facet_grid(condition ~ setting) +
-    scale_y_continuous(labels = label_percent(scale = 1)) +
+    scale_y_continuous(labels = function(x) paste0(x, "%"),expand = expansion(mult = c(0, 0.15))) +
+    #scale_y_continuous(labels = label_percent(scale = 1)) +
     labs(
       title = "Distribution of Charlson comorbidity categories",
       x = "Year",
