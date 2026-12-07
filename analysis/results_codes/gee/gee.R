@@ -1,7 +1,7 @@
 
 ######################################################################
 # Pharmacy First — Practice-level data — GEE ITSA by condition
-# Author: Arnaud Iradukunda
+# Author: Arnaud Iradukunda                Updated 2026-12-07
 #
 # Part A. Single-group ITSA (Poisson GEE) for each of the 7 PF conditions
 # Part B. Controlled ITSA (Poisson GEE) for the 3 conditions with a control:
@@ -51,13 +51,10 @@ data_path <- here("output", "practice_level_data_by_practice_only.csv")
 PF_start   <- as.Date("2024-02-01")   # intervention
 GP_connect <- as.Date("2025-10-01")   # recording change in GP records
 
-# Offset: "population" (total list size; your current choice because some
-# eligible populations are 0) or "eligible" (condition-specific eligible
-# population; rows with eligible population <= 0 are dropped, since
-# nobody is at risk there).
+# Offset: "population" for all conditions or "eligible" (condition-specific eligible
 #offset_type <- "population"
 offset_type <- "eligible"
-adjust_season <- TRUE      # add annual Fourier terms (sin/cos 12 months)
+adjust_season <- TRUE      # annual Fourier terms (sin/cos 12 months)
 main_corstr   <- "ar1"     # working correlation for the main models
 corstrs       <- c("ar1", "exchangeable", "independence")
 run_gp_connect_sensitivity <- TRUE   # refit using months before GP Connect only
@@ -68,7 +65,7 @@ dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 # Conditions: name in data -> label, outcome column, eligible-pop column
 conditions <- tribble(
   ~cond,          ~label,              ~elig_var,
-  "uti",          "UTI",               "populationeligible_uuti",   # 'uuti' as named in the data
+  "uti",          "UTI",               "populationeligible_uuti",   # 'uuti' as named in the data (uncomplicated UTI)
   "sinusitis",    "Sinusitis",         "populationeligible_sinusitis",
   "insectbite",   "Insect bite",       "populationeligible_insectbite",
   "otitismedia",  "Otitis media",      "populationeligible_otitismedia",
@@ -92,7 +89,7 @@ pairs <- tribble(
   )
 
 ######################################################################
-# 1. Load data and build the time variables
+# 1. Data and time variables
 ######################################################################
 
 # ---- data ------------------------------------------------------------------
@@ -134,13 +131,11 @@ print(dat %>% distinct(interval_start, T, X, XT) %>% arrange(interval_start), n 
 season_terms <- if (adjust_season) " + sin12 + cos12" else ""
 
 ######################################################################
-# 2. Helper functions
+# 2. Functions
 ######################################################################
 
-# ---- helpers ---------------------------------------------------------------
-
-# One condition series: outcome y, offset, time variables. Drops invalid rows
-# and sorts by cluster then time (geeglm requires contiguous, ordered clusters).
+# ---- 1.Data_preparation ---------------------------------------------------------------
+# One condition series: outcome y, offset, time variables. Drops invalid rows and sorts by cluster then time (geeglm requires contiguous, ordered clusters).
 prep_series <- function(data, med_var, elig_var) {
   out <- data %>%
     transmute(
@@ -329,7 +324,11 @@ for (i in seq_len(nrow(conditions))) {
   
   residual_plots(main, d, cc$label, paste0("A_", cc$cond))
   
-  # Sensitivity: months before GP Connect only
+  # Sensitivity: months before GP Connect only: 
+  #                                         a)GP Connect represents a potentially important concurrent change in the primary care environment.
+  #                                         b)Online consultation access:-Documentation of Pharmacy First consultations in GP records,Awareness of medicines supplied by community pharmacies.
+  #                                                                      -Subsequent GP prescribing decisions.
+  #                                                                      -Administrative workload and communication between pharmacies and GP practices.
   if (run_gp_connect_sensitivity) {
     d_pre <- d %>% filter(interval_start < GP_connect)
     fit_pre <- fit_gee(f_single, d_pre, main_corstr)
