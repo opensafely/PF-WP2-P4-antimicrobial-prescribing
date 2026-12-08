@@ -537,7 +537,7 @@ print(p_forest_B)
 save_plot(p_forest_B, "B_forest_controlled.png", w = 12, h = 5)
 
 ######################################################################
-# Part C. Assessment summary
+# Part C. Assessment summary                                         #
 ######################################################################
 
 # ---- assessment-summary ----------------------------------------------------
