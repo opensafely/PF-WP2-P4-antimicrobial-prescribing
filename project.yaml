@@ -541,17 +541,16 @@ actions:
         cci_boxplot: output/charlson_comorbity_index/CCI_by_condition_setting.png
         cci_distribution_plot: output/charlson_comorbity_index/CCI_distribution_stacked.png
         cci_boxplot_mean: output/charlson_comorbity_index/cci_comparison_boxplot_mean.png
-  generate_aggregated_patients_level_analysis:
-    run: r:v2 analysis/results_codes/aggregated_patient_level_analysis.R
-    needs:
-     -generate_patient_dataset_2022_02_01  
-     -generate_patient_dataset_2025_02_01
-     -generate_patient_dataset_2026_01_01
-       #[combine_monthly_patient_gz]
-    outputs:
-      moderately_sensitive:
-        csv_1: output/annual_aggregated_data.csv
-        csv_2: output/monthly_aggregated_data.csv
+  process_aggregated_patients_level_analysis:
+   run: r:v2 analysis/results_codes/agregated_patient_level_analysis/patients_level_analysis.R #run: r:v2 analysis/results_codes/patient_level_analysis.R
+   needs:
+    - generate_patient_dataset_2022_02_01
+    - generate_patient_dataset_2025_02_01
+    - generate_patient_dataset_2026_01_01
+   outputs:
+    moderately_sensitive:
+      csv_1: output/annual_aggregated_data.csv
+      csv_2: output/monthly_aggregated_data.csv
   generate_age_final:
     run: r:v2 analysis/results_codes/age_final.R
     needs: [combine_monthly_patient_gz]
