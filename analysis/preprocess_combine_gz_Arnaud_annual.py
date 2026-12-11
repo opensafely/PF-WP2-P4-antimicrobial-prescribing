@@ -55,7 +55,7 @@ def main():
         period = f"{period_year}_{period_year + 1}"
 
         output_file = (
-            output_dir / f"patients_{period}.csv.gz"
+            output_dir / f"patients_{period}.csv"
         )
 
         print(f"\nProcessing {input_file.name} -> {period}")

@@ -526,6 +526,74 @@ actions:
     outputs:
       highly_sensitive:
         dataset: output/dataset_patients_combined.csv.gz
+
+
+  # 3. Combine annual patient datasets (February–January): We aim to optimize the storage and processing. 
+  combine_annual_patient_csv:
+    run: python:v2 analysis/preprocess_combine_gz_Arnaud_annual.py --input-dir output --output-dir output/patients_by_year --chunksize 50000
+    needs:
+    # February 2022 – January 2023
+    - generate_patient_dataset_2022_02_01
+    - generate_patient_dataset_2022_03_01
+    - generate_patient_dataset_2022_04_01
+    - generate_patient_dataset_2022_05_01
+    - generate_patient_dataset_2022_06_01
+    - generate_patient_dataset_2022_07_01
+    - generate_patient_dataset_2022_08_01
+    - generate_patient_dataset_2022_09_01
+    - generate_patient_dataset_2022_10_01
+    - generate_patient_dataset_2022_11_01
+    - generate_patient_dataset_2022_12_01
+    - generate_patient_dataset_2023_01_01
+
+    # February 2023 – January 2024
+    - generate_patient_dataset_2023_02_01
+    - generate_patient_dataset_2023_03_01
+    - generate_patient_dataset_2023_04_01
+    - generate_patient_dataset_2023_05_01
+    - generate_patient_dataset_2023_06_01
+    - generate_patient_dataset_2023_07_01
+    - generate_patient_dataset_2023_08_01
+    - generate_patient_dataset_2023_09_01
+    - generate_patient_dataset_2023_10_01
+    - generate_patient_dataset_2023_11_01
+    - generate_patient_dataset_2023_12_01
+    - generate_patient_dataset_2024_01_01
+
+    # February 2024 – January 2025
+    - generate_patient_dataset_2024_02_01
+    - generate_patient_dataset_2024_03_01
+    - generate_patient_dataset_2024_04_01
+    - generate_patient_dataset_2024_05_01
+    - generate_patient_dataset_2024_06_01
+    - generate_patient_dataset_2024_07_01
+    - generate_patient_dataset_2024_08_01
+    - generate_patient_dataset_2024_09_01
+    - generate_patient_dataset_2024_10_01
+    - generate_patient_dataset_2024_11_01
+    - generate_patient_dataset_2024_12_01
+    - generate_patient_dataset_2025_01_01
+
+    # February 2025 – January 2026
+    - generate_patient_dataset_2025_02_01
+    - generate_patient_dataset_2025_03_01
+    - generate_patient_dataset_2025_04_01
+    - generate_patient_dataset_2025_05_01
+    - generate_patient_dataset_2025_06_01
+    - generate_patient_dataset_2025_07_01
+    - generate_patient_dataset_2025_08_01
+    - generate_patient_dataset_2025_09_01
+    - generate_patient_dataset_2025_10_01
+    - generate_patient_dataset_2025_11_01
+    - generate_patient_dataset_2025_12_01
+    - generate_patient_dataset_2026_01_01
+
+    outputs: 
+     moderately_sensitive:
+      #patients_2022_2023: output/patients_by_year/patients_2022_2023.csv.gz
+      #patients_2023_2024: output/patients_by_year/patients_2023_2024.csv.gz
+      patients_2024_2025: output/patients_by_year/patients_2024_2025.csv
+      patients_2025_2026: output/patients_by_year/patients_2025_2026.csv
   process_charleson_comorbidity_index:
     run: r:v2 analysis/results_codes/charleson_comorbidity_index/charlson_comorbidity_index.R
     needs: 
