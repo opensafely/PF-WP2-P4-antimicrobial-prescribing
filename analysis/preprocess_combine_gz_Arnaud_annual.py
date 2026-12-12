@@ -62,7 +62,7 @@ def main():
 
         reader = pd.read_csv(
             input_file,
-            compression="gzip",
+            compression="gzip", #gzip
             chunksize=args.chunksize,
             low_memory=False
         )
@@ -75,8 +75,8 @@ def main():
                 output_file,
                 mode="wt" if first_chunk else "at",
                 index=False,
-                header=first_chunk,
-                compression="gzip"
+                header=first_chunk #,
+                #compression="none" #gzip
             )
 
             written_periods.add(period)
