@@ -599,7 +599,7 @@ actions:
     needs: 
       - generate_patient_dataset_2022_02_01
       - generate_patient_dataset_2026_01_01
-      #- combine_monthly_patient_gz
+      - combine_annual_patient_gzip
     outputs:
       highly_sensitive:
         cci_comparison: output/charlson_comorbity_index/cci_comparison.csv
