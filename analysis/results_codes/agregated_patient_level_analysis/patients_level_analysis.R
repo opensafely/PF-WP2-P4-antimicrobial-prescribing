@@ -69,12 +69,26 @@ required_variables <- c(
   "imd",
   "region",
   "has_consultation",
-  "has_medication"
+  "has_medication",
+  "cancer_comor",
+  "cvd_comor",
+  "copd_comor",
+  "heart_failure_comor",
+  "connective_tissue_comor",
+  "dementia_comor",
+  "diabetes_comor",
+  "diabetes_complications_comor",
+  "hemiplegia_comor",
+  "hiv_comor",
+  "metastatic_cancer_comor",
+  "mild_liver_comor",
+  "moderate_severe_liver_comor",
+  "moderate_severe_renal_comor",
+  "mi_comor",
+  "peptic_ulcer_comor",
+  "peripheral_vascular_comor"
 )
-
-
-# 6. Function to process one monthly dataset
-
+# 6.Function to process one monthly dataset
 process_file <- function(file) {
   
   cat("\nProcessing:", basename(file), "\n")
